@@ -1,4 +1,6 @@
 import type {
+  AuthConfig,
+  AuthUser,
   BreachesCatalogResponse,
   DomainCheckResult,
   EmailCheckResult,
@@ -18,7 +20,11 @@ async function request<T>(url: string, options: RequestInit = {}, apiKey?: strin
     headers.set('x-api-key', apiKey.trim());
   }
 
-  const response = await fetch(url, { ...options, headers });
+  const response = await fetch(url, {
+    ...options,
+    headers,
+    credentials: 'include',
+  });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     throw new Error(data.error || `Request failed with HTTP ${response.status}`);
@@ -27,6 +33,24 @@ async function request<T>(url: string, options: RequestInit = {}, apiKey?: strin
 }
 
 export const api = {
+  getAuthConfig: () => request<AuthConfig>('/api/auth/config'),
+
+  getMe: () => request<{ authenticated: boolean; user: AuthUser | null }>('/api/auth/me'),
+
+  loginWithFirebase: (idToken: string) =>
+    request<{ authenticated: boolean; user: AuthUser }>('/api/auth/firebase', {
+      method: 'POST',
+      body: JSON.stringify({ idToken }),
+    }),
+
+  loginWithDemoGoogle: (name: string, email: string) =>
+    request<{ authenticated: boolean; user: AuthUser }>('/api/auth/demo-google', {
+      method: 'POST',
+      body: JSON.stringify({ name, email }),
+    }),
+
+  logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+
   getHealth: () => request<HealthStatus>('/api/health'),
 
   checkEmail: (email: string) =>

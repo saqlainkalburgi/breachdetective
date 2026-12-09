@@ -17,6 +17,9 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "firebase": "^13.4.0",
+    "firebase-admin": "^14.6.0",
+    "google-auth-library": "^11.4.0",
     "lucide-react": "^0.475.0",
     "mongoose": "^8.12.1",
     "react": "^19.0.0",
@@ -32,8 +35,5 @@
     "tailwindcss": "^4.0.9",
     "typescript": "^5.8.2",
     "vite": "^6.2.0"
-  },
-  "overrides": {
-    "rollup": "npm:@rollup/wasm-node@^4.40.0"
   }
 }

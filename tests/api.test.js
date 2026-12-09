@@ -41,7 +41,7 @@ function invokeApp(app, method, path, { headers = {}, body } = {}) {
       } catch {
         json = null;
       }
-      resolve({ status: res.statusCode, text, json });
+      resolve({ status: res.statusCode, headers: res.getHeaders(), text, json });
       return res;
     };
 
@@ -252,4 +252,103 @@ test('Express API supports XposedOrNot email analytics, domain lookup, metrics, 
 
   const delRes = await invokeApp(app, 'DELETE', `/api/watchlist/${itemId}`);
   assert.equal(delRes.status, 200);
+});
+
+test('Firebase Google Sign-In auth flow verifies ID tokens, sets HttpOnly cookie, and supports demo fallback when unconfigured', async () => {
+  const prevApiKey = process.env.FIREBASE_API_KEY;
+  const prevAuthDomain = process.env.FIREBASE_AUTH_DOMAIN;
+  const prevProjectId = process.env.FIREBASE_PROJECT_ID;
+  const prevAppId = process.env.FIREBASE_APP_ID;
+
+  delete process.env.FIREBASE_API_KEY;
+  delete process.env.FIREBASE_AUTH_DOMAIN;
+  delete process.env.FIREBASE_PROJECT_ID;
+  delete process.env.FIREBASE_APP_ID;
+
+  try {
+    const appNoFirebase = createApp();
+
+    // 1. Config reports firebaseConfigured=false when Firebase env vars are unset
+    const cfg1 = await invokeApp(appNoFirebase, 'GET', '/api/auth/config');
+    assert.equal(cfg1.status, 200);
+    assert.equal(cfg1.json.firebaseConfigured, false);
+
+    // 2. Demo Google login succeeds when Firebase is unconfigured
+    const demoRes = await invokeApp(appNoFirebase, 'POST', '/api/auth/demo-google', {
+      body: { name: 'Ada Lovelace', email: 'ada@gmail.com' },
+    });
+    assert.equal(demoRes.status, 200);
+    assert.equal(demoRes.json.authenticated, true);
+    assert.equal(demoRes.json.user.email, 'ada@gmail.com');
+    const cookieHeader = String(demoRes.headers['set-cookie'] || '').split(';')[0];
+    assert.match(cookieHeader, /^bd_session=/);
+
+    // 3. /api/auth/me returns authenticated user when cookie is sent
+    const meRes = await invokeApp(appNoFirebase, 'GET', '/api/auth/me', {
+      headers: { cookie: cookieHeader },
+    });
+    assert.equal(meRes.status, 200);
+    assert.equal(meRes.json.authenticated, true);
+    assert.equal(meRes.json.user.email, 'ada@gmail.com');
+
+    // 4. Verified Firebase ID token flow when Firebase env vars are configured
+    process.env.FIREBASE_API_KEY = 'AIzaSyTestKey';
+    process.env.FIREBASE_AUTH_DOMAIN = 'breachdetective-test.firebaseapp.com';
+    process.env.FIREBASE_PROJECT_ID = 'breachdetective-test';
+    process.env.FIREBASE_APP_ID = '1:123456:web:abcdef';
+
+    const appWithFirebase = createApp({
+      verifyIdTokenImpl: async (idToken, projectId) => {
+        assert.equal(idToken, 'mock-firebase-id-token');
+        assert.equal(projectId, 'breachdetective-test');
+        return {
+          uid: 'firebase-uid-999',
+          email: 'Grace.Hopper@gmail.com',
+          email_verified: true,
+          name: 'Grace Hopper',
+          picture: 'https://lh3.googleusercontent.com/avatar.png',
+        };
+      },
+    });
+
+    const cfg2 = await invokeApp(appWithFirebase, 'GET', '/api/auth/config');
+    assert.equal(cfg2.status, 200);
+    assert.equal(cfg2.json.firebaseConfigured, true);
+    assert.equal(cfg2.json.firebaseConfig.projectId, 'breachdetective-test');
+
+    // Demo login is blocked once Firebase is configured
+    const blockedDemo = await invokeApp(appWithFirebase, 'POST', '/api/auth/demo-google', {
+      body: { name: 'X', email: 'x@gmail.com' },
+    });
+    assert.equal(blockedDemo.status, 403);
+
+    // Real Firebase ID token login succeeds
+    const fbRes = await invokeApp(appWithFirebase, 'POST', '/api/auth/firebase', {
+      body: { idToken: 'mock-firebase-id-token' },
+    });
+    assert.equal(fbRes.status, 200);
+    assert.equal(fbRes.json.user.email, 'grace.hopper@gmail.com');
+    assert.equal(fbRes.json.user.provider, 'firebase-google');
+    const fbCookie = String(fbRes.headers['set-cookie'] || '').split(';')[0];
+
+    const meFb = await invokeApp(appWithFirebase, 'GET', '/api/auth/me', {
+      headers: { cookie: fbCookie },
+    });
+    assert.equal(meFb.json.authenticated, true);
+    assert.equal(meFb.json.user.name, 'Grace Hopper');
+
+    // Logout clears cookie
+    const logoutRes = await invokeApp(appWithFirebase, 'POST', '/api/auth/logout');
+    assert.equal(logoutRes.status, 200);
+    assert.match(String(logoutRes.headers['set-cookie'] || ''), /Max-Age=0/);
+  } finally {
+    if (prevApiKey === undefined) delete process.env.FIREBASE_API_KEY;
+    else process.env.FIREBASE_API_KEY = prevApiKey;
+    if (prevAuthDomain === undefined) delete process.env.FIREBASE_AUTH_DOMAIN;
+    else process.env.FIREBASE_AUTH_DOMAIN = prevAuthDomain;
+    if (prevProjectId === undefined) delete process.env.FIREBASE_PROJECT_ID;
+    else process.env.FIREBASE_PROJECT_ID = prevProjectId;
+    if (prevAppId === undefined) delete process.env.FIREBASE_APP_ID;
+    else process.env.FIREBASE_APP_ID = prevAppId;
+  }
 });

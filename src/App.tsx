@@ -1,17 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BookmarkCheck, Globe, Globe2, KeyRound, MailSearch, Shield } from 'lucide-react';
+import { BookmarkCheck, Globe, Globe2, KeyRound, Loader2, MailSearch, Shield } from 'lucide-react';
 import { BreachExplorer } from './components/BreachExplorer';
 import { DomainScanner } from './components/DomainScanner';
 import { EmailScanner } from './components/EmailScanner';
+import { LoginPage } from './components/LoginPage';
 import { Navbar } from './components/Navbar';
 import { PasswordScanner } from './components/PasswordScanner';
 import { WatchlistPanel } from './components/WatchlistPanel';
-import type { HealthStatus, ScanRecord, WatchlistItem } from './types';
+import type { AuthConfig, AuthUser, HealthStatus, ScanRecord, WatchlistItem } from './types';
 import { api } from './utils/api';
+import { signOutFirebase } from './utils/firebase';
 
 type TabId = 'email' | 'domain' | 'password' | 'catalog' | 'watchlist';
 
 export function App() {
+  const [authChecking, setAuthChecking] = useState(true);
+  const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
+
   const [activeTab, setActiveTab] = useState<TabId>('email');
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
@@ -29,8 +35,52 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    refreshTelemetry();
-  }, [refreshTelemetry]);
+    let active = true;
+    Promise.all([api.getAuthConfig(), api.getMe()])
+      .then(([cfg, me]) => {
+        if (!active) return;
+        setAuthConfig(cfg);
+        setUser(me.authenticated ? me.user : null);
+      })
+      .catch(() => {
+        if (active) setUser(null);
+      })
+      .finally(() => {
+        if (active) setAuthChecking(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      refreshTelemetry();
+    }
+  }, [user, refreshTelemetry]);
+
+  const handleLogout = async () => {
+    await Promise.all([
+      api.logout().catch(() => {}),
+      signOutFirebase(authConfig?.firebaseConfig || null),
+    ]);
+    setUser(null);
+  };
+
+  if (authChecking) {
+    return (
+      <div className="cyber-grid flex min-h-screen items-center justify-center bg-[#070B14] text-slate-300">
+        <div className="flex items-center gap-3 text-sm">
+          <Loader2 className="h-5 w-5 animate-spin text-cyan-400" />
+          <span>Loading BreachDetective session...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LoginPage authConfig={authConfig} onLoginSuccess={(u) => setUser(u)} />;
+  }
 
   const tabs: Array<{ id: TabId; label: string; icon: typeof MailSearch; badge?: number }> = [
     { id: 'email', label: 'Email Scanner', icon: MailSearch },
@@ -42,7 +92,7 @@ export function App() {
 
   return (
     <div className="cyber-grid min-h-screen bg-[#070B14] text-slate-100">
-      <Navbar health={health} />
+      <Navbar health={health} user={user} onLogout={handleLogout} />
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
         <section className="mb-8 flex flex-col justify-between gap-6 rounded-2xl border border-slate-800/80 bg-gradient-to-br from-[#0D1426] via-[#0A101F] to-[#070B14] p-6 sm:p-8 lg:flex-row lg:items-center">

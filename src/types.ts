@@ -138,3 +138,24 @@ export interface BreachesCatalogResponse {
   dataClasses: string[];
   breaches: BreachRecord[];
 }
+
+export interface AuthUser {
+  _id: string;
+  firebaseUid?: string;
+  email: string;
+  name: string;
+  picture?: string;
+  provider: 'firebase-google' | 'demo-google';
+}
+
+export interface FirebaseClientConfig {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  appId: string;
+}
+
+export interface AuthConfig {
+  firebaseConfigured: boolean;
+  firebaseConfig: FirebaseClientConfig | null;
+}

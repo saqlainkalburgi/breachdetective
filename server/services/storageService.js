@@ -3,9 +3,11 @@ import { getDatabaseStatus } from '../config/db.js';
 import { ScanHistory } from '../models/ScanHistory.js';
 import { WatchlistEntry } from '../models/WatchlistEntry.js';
 import { BreachCatalog } from '../models/BreachCatalog.js';
+import { User } from '../models/User.js';
 
 // In-memory fallback store used only when MongoDB is unreachable
 const memoryStore = {
+  users: [],
   scans: [],
   watchlist: [],
   breaches: [],
@@ -195,4 +197,73 @@ export async function saveCachedBreaches(breaches) {
 
   memoryStore.breaches = [...breaches].sort((a, b) => (b.PwnCount || 0) - (a.PwnCount || 0));
   memoryStore.breachesCachedAt = Date.now();
+}
+
+export async function upsertFirebaseUser({
+  firebaseUid,
+  email,
+  name,
+  picture,
+  provider = 'firebase-google',
+}) {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const now = new Date();
+
+  if (useMongo()) {
+    const user = await User.findOneAndUpdate(
+      { $or: [{ firebaseUid }, { email: normalizedEmail }] },
+      {
+        $set: {
+          firebaseUid,
+          email: normalizedEmail,
+          name,
+          picture: picture || '',
+          provider,
+          lastLoginAt: now,
+        },
+      },
+      { upsert: true, new: true }
+    ).lean();
+    return user;
+  }
+
+  const existing = memoryStore.users.find(
+    (u) => u.firebaseUid === firebaseUid || u.email === normalizedEmail
+  );
+  if (existing) {
+    existing.firebaseUid = firebaseUid;
+    existing.email = normalizedEmail;
+    existing.name = name;
+    existing.picture = picture || '';
+    existing.provider = provider;
+    existing.lastLoginAt = now.toISOString();
+    existing.updatedAt = now.toISOString();
+    return existing;
+  }
+
+  const created = {
+    _id: crypto.randomUUID(),
+    firebaseUid,
+    email: normalizedEmail,
+    name,
+    picture: picture || '',
+    provider,
+    lastLoginAt: now.toISOString(),
+    createdAt: now.toISOString(),
+    updatedAt: now.toISOString(),
+  };
+  memoryStore.users.push(created);
+  return created;
+}
+
+export async function findUserById(id) {
+  if (!id) return null;
+  if (useMongo()) {
+    try {
+      return await User.findById(id).lean();
+    } catch {
+      return null;
+    }
+  }
+  return memoryStore.users.find((u) => String(u._id) === String(id)) || null;
 }

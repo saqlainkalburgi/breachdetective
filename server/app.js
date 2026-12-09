@@ -4,17 +4,19 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import { createApiRouter } from './routes/api.js';
+import { createAuthRouter } from './routes/auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DIST_DIR = path.resolve(__dirname, '..', 'dist');
 
-export function createApp({ fetchImpl = fetch } = {}) {
+export function createApp({ fetchImpl = fetch, verifyIdTokenImpl } = {}) {
   const app = express();
 
-  app.use(cors());
+  app.use(cors({ origin: true, credentials: true }));
   app.use(express.json({ limit: '1mb' }));
 
+  app.use('/api/auth', createAuthRouter({ verifyIdTokenImpl }));
   app.use('/api', createApiRouter({ fetchImpl }));
 
   if (fs.existsSync(DIST_DIR)) {

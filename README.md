@@ -18,7 +18,9 @@ A full-stack **MERN** (**MongoDB**, **Express**, **React**, **Node.js**) breach 
 
 ## Setup
 
-1. Copy `.env.example` to `.env` and set `MONGODB_URI`.
+1. Copy `.env.example` to `.env` and set `MONGODB_URI`, plus `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID`, and `SESSION_SECRET`.
+   - When Firebase env vars are set, the login page signs in with Google via Firebase (`signInWithPopup`) and verifies Firebase ID tokens server-side with `firebase-admin`.
+   - When Firebase env vars are unset, a local dev Google Sign-In preview is available on the login page.
 2. Install dependencies and start in development mode:
    ```bash
    npm install
