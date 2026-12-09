@@ -1,0 +1,36 @@
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import cors from 'cors';
+import { createApiRouter } from './routes/api.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DIST_DIR = path.resolve(__dirname, '..', 'dist');
+
+export function createApp({ fetchImpl = fetch } = {}) {
+  const app = express();
+
+  app.use(cors());
+  app.use(express.json({ limit: '1mb' }));
+
+  app.use('/api', createApiRouter({ fetchImpl }));
+
+  if (fs.existsSync(DIST_DIR)) {
+    app.use(express.static(DIST_DIR));
+    app.get(/^(?!\/api).*/, (_req, res) => {
+      res.sendFile(path.join(DIST_DIR, 'index.html'));
+    });
+  }
+
+  app.use((err, _req, res, _next) => {
+    const statusCode = err.statusCode || 500;
+    res.status(statusCode).json({
+      error: err.message || 'Internal server error',
+      retryAfter: err.retryAfter,
+    });
+  });
+
+  return app;
+}

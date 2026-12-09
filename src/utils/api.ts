@@ -1,0 +1,100 @@
+import type {
+  BreachesCatalogResponse,
+  DomainCheckResult,
+  EmailCheckResult,
+  HealthStatus,
+  PulseItem,
+  ScanRecord,
+  WatchlistItem,
+  XonMetrics,
+} from '../types';
+
+async function request<T>(url: string, options: RequestInit = {}, apiKey?: string): Promise<T> {
+  const headers = new Headers(options.headers || {});
+  if (!headers.has('Content-Type') && options.body) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (apiKey && apiKey.trim()) {
+    headers.set('x-api-key', apiKey.trim());
+  }
+
+  const response = await fetch(url, { ...options, headers });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.error || `Request failed with HTTP ${response.status}`);
+  }
+  return data as T;
+}
+
+export const api = {
+  getHealth: () => request<HealthStatus>('/api/health'),
+
+  checkEmail: (email: string) =>
+    request<EmailCheckResult>('/api/check-email', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  checkDomain: (domain: string) =>
+    request<DomainCheckResult>(`/api/domain-breaches/${encodeURIComponent(domain.trim())}`),
+
+  getMetrics: () => request<{ source: string; metrics: XonMetrics }>('/api/metrics'),
+
+  getPulse: () => request<{ source: string; items: PulseItem[] }>('/api/pulse'),
+
+  getPasswordRange: (prefix: string, mode: 'sha1' | 'ntlm' = 'sha1') =>
+    request<{
+      prefix: string;
+      mode: 'sha1' | 'ntlm';
+      isPadded: boolean;
+      candidateCount: number;
+      rawText: string;
+    }>(`/api/password-range/${encodeURIComponent(prefix)}?mode=${mode}`),
+
+  logPasswordScan: (prefix: string, pwnedOccurrences: number, mode: 'sha1' | 'ntlm' = 'sha1') =>
+    request<ScanRecord>('/api/password-scan-log', {
+      method: 'POST',
+      body: JSON.stringify({ prefix, pwnedOccurrences, mode }),
+    }),
+
+  getBreaches: (params: {
+    search?: string;
+    dataClass?: string;
+    verifiedOnly?: boolean;
+    sortBy?: 'pwnCount' | 'date';
+  }) => {
+    const qs = new URLSearchParams();
+    if (params.search) qs.set('search', params.search);
+    if (params.dataClass) qs.set('dataClass', params.dataClass);
+    if (params.verifiedOnly) qs.set('verifiedOnly', 'true');
+    if (params.sortBy) qs.set('sortBy', params.sortBy);
+    return request<BreachesCatalogResponse>(`/api/breaches?${qs.toString()}`);
+  },
+
+  getScans: () => request<{ scans: ScanRecord[] }>('/api/scans'),
+
+  clearScans: () => request<{ ok: boolean }>('/api/scans', { method: 'DELETE' }),
+
+  getWatchlist: () => request<{ items: WatchlistItem[] }>('/api/watchlist'),
+
+  addToWatchlist: (email: string, label: string) =>
+    request<{ item: WatchlistItem; lookupResult: EmailCheckResult }>('/api/watchlist', {
+      method: 'POST',
+      body: JSON.stringify({ email, label }),
+    }),
+
+  recheckWatchlist: (id: string) =>
+    request<{ item: WatchlistItem; lookupResult: EmailCheckResult }>(
+      `/api/watchlist/${encodeURIComponent(id)}/recheck`,
+      { method: 'POST' }
+    ),
+
+  toggleRemediation: (id: string, stepId: string) =>
+    request<{ item: WatchlistItem }>(
+      `/api/watchlist/${encodeURIComponent(id)}/remediation/${encodeURIComponent(stepId)}`,
+      { method: 'PATCH' }
+    ),
+
+  removeWatchlist: (id: string) =>
+    request<{ ok: boolean }>(`/api/watchlist/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+};
