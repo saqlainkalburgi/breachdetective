@@ -3,6 +3,8 @@ import type {
   AuthUser,
   BreachesCatalogResponse,
   DomainCheckResult,
+  EconomyCalculationResult,
+  EconomyOverview,
   EmailCheckResult,
   HealthStatus,
   PulseItem,
@@ -121,4 +123,16 @@ export const api = {
 
   removeWatchlist: (id: string) =>
     request<{ ok: boolean }>(`/api/watchlist/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  getEconomyOverview: () => request<EconomyOverview>('/api/economy/overview'),
+
+  calculateEconomyImpact: (payload: {
+    categoryId: string;
+    startYear: number;
+    endYear: number;
+  }) =>
+    request<EconomyCalculationResult>('/api/economy/calculate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 };

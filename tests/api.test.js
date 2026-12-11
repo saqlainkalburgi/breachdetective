@@ -352,3 +352,81 @@ test('Firebase Google Sign-In auth flow verifies ID tokens, sets HttpOnly cookie
     else process.env.FIREBASE_APP_ID = prevAppId;
   }
 });
+
+test('Cybercrime Economy Tracker endpoints return verified overview, live feed integrations, and calculator deltas', async () => {
+  const mockFetch = async (url) => {
+    const u = String(url);
+    if (u.includes('api.worldbank.org')) {
+      return new Response(
+        JSON.stringify([
+          { page: 1 },
+          [
+            { countryiso3code: 'USA', country: { value: 'United States' }, date: '2024', value: 29.3e12 },
+            { countryiso3code: 'CHN', country: { value: 'China' }, date: '2024', value: 18.73e12 },
+          ],
+        ]),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    if (u.includes('known_exploited_vulnerabilities.json')) {
+      return new Response(
+        JSON.stringify({
+          catalogVersion: '2026.12.09',
+          dateReleased: '2026-12-09',
+          count: 1821,
+          vulnerabilities: [
+            {
+              cveID: 'CVE-2026-23871',
+              vendorProject: 'Meta Platforms',
+              product: 'Test',
+              dateAdded: '2026-12-09',
+              knownRansomwareCampaignUse: 'Known',
+            },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    if (u.includes('services.nvd.nist.gov')) {
+      return new Response(
+        JSON.stringify({ totalResults: 444220, timestamp: '2026-12-10T00:00:00Z' }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    return new Response('', { status: 404 });
+  };
+
+  const app = createApp({ fetchImpl: mockFetch });
+
+  // 1. Overview endpoint
+  const overviewRes = await invokeApp(app, 'GET', '/api/economy/overview');
+  assert.equal(overviewRes.status, 200);
+  assert.equal(overviewRes.json.kpis.length, 6);
+  assert.equal(overviewRes.json.categories.length, 8);
+  assert.equal(overviewRes.json.liveFeeds.cisaKev.totalKevCount, 1821);
+  assert.equal(overviewRes.json.liveFeeds.cisaKev.ransomwareKnownCount, 1);
+  assert.equal(overviewRes.json.liveFeeds.nvd.totalResults, 444220);
+  assert.ok(overviewRes.json.gdpComparison.some((g) => g.code === 'CYBER_EST'));
+
+  // 2. Calculator valid calculation (Financial Fraud 2022 -> 2024: 3310 -> 8030)
+  const calcRes = await invokeApp(app, 'POST', '/api/economy/calculate', {
+    body: { categoryId: 'financial-fraud', startYear: 2022, endYear: 2024 },
+  });
+  assert.equal(calcRes.status, 200);
+  assert.equal(calcRes.json.available, true);
+  assert.equal(calcRes.json.absoluteChange, 4720);
+  assert.ok(calcRes.json.percentChange > 140);
+
+  // 3. Calculator unavailable metric (Malware has null USD losses -> returns available: false cleanly)
+  const unavailRes = await invokeApp(app, 'POST', '/api/economy/calculate', {
+    body: { categoryId: 'malware', startYear: 2022, endYear: 2024 },
+  });
+  assert.equal(unavailRes.status, 200);
+  assert.equal(unavailRes.json.available, false);
+
+  // 4. Input validation
+  const badCalc = await invokeApp(app, 'POST', '/api/economy/calculate', {
+    body: { categoryId: 'bec', startYear: 2024, endYear: 2022 },
+  });
+  assert.equal(badCalc.status, 400);
+});

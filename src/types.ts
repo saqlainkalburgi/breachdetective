@@ -159,3 +159,132 @@ export interface AuthConfig {
   firebaseConfigured: boolean;
   firebaseConfig: FirebaseClientConfig | null;
 }
+
+export type DataClassification = 'actual' | 'estimated' | 'projected' | 'mixed';
+
+export interface EconomyKpi {
+  id: string;
+  title: string;
+  valueDisplay: string;
+  numericValueUsd: number;
+  currency: string;
+  reportingYear: string;
+  source: string;
+  sourceId: string;
+  lastUpdated: string;
+  classification: DataClassification;
+  explanation: string;
+}
+
+export interface AnnualTrendPoint {
+  year: number;
+  ic3ReportedLossBillions: number;
+  ic3Complaints: number;
+  ibmAvgBreachMillions: number;
+  macroEstimateTrillions: number | null;
+  dataType: DataClassification;
+  source: string;
+}
+
+export interface CategoryYearRecord {
+  year: number;
+  lossMillions: number | null;
+  complaints: number | null;
+}
+
+export interface EconomyCategory {
+  id: string;
+  name: string;
+  unit: string;
+  source: string;
+  sourceId: string;
+  dataType: DataClassification;
+  note: string;
+  records: CategoryYearRecord[];
+}
+
+export interface GdpComparisonItem {
+  label: string;
+  code: string;
+  valueTrillions: number;
+  kind: string;
+  year: string;
+}
+
+export interface CountryIntel {
+  code: string;
+  name: string;
+  lon: number;
+  lat: number;
+  reportedLossUsd: string;
+  reportedComplaints: string;
+  phishingActivity: string;
+  ransomwareReports: string;
+  malwareActivity: string;
+  source: string;
+}
+
+export interface EconomySource {
+  id: string;
+  organization: string;
+  reportName: string;
+  publicationDate: string;
+  collectionPeriod: string;
+  url: string;
+  dataType: DataClassification;
+  notes: string;
+}
+
+export interface EconomyOverview {
+  kpis: EconomyKpi[];
+  annualTrends: AnnualTrendPoint[];
+  categories: EconomyCategory[];
+  gdpComparison: GdpComparisonItem[];
+  gdpSource: string;
+  countries: CountryIntel[];
+  liveFeeds: {
+    cisaKev: {
+      source: string;
+      status: string;
+      catalogVersion?: string;
+      dateReleased?: string;
+      totalKevCount: number | null;
+      ransomwareKnownCount: number | null;
+      recent: Array<{
+        cveID: string;
+        vendorProject: string;
+        product: string;
+        dateAdded: string;
+        knownRansomwareCampaignUse: string;
+      }>;
+    };
+    nvd: {
+      source: string;
+      status: string;
+      totalResults: number | null;
+      timestamp?: string;
+    };
+    optionalFeeds: {
+      urlhaus: { configured: boolean; status: string; recentCount: number | null };
+      otx: { configured: boolean; status: string; pulsesCount: number | null };
+      cloudflareRadar: { configured: boolean; status: string };
+    };
+  };
+  sources: EconomySource[];
+}
+
+export interface EconomyCalculationResult {
+  category: string;
+  unit: string;
+  dataType: DataClassification;
+  source: string;
+  startYear: number;
+  endYear: number;
+  startValue: number | null;
+  endValue: number | null;
+  absoluteChange: number | null;
+  percentChange: number | null;
+  cagrPercent: number | null;
+  available: boolean;
+  message: string;
+}

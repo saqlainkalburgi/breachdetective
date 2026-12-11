@@ -9,18 +9,23 @@ import {
 } from '../services/authService.js';
 import { findUserById, upsertFirebaseUser } from '../services/storageService.js';
 
-function setSessionCookie(res, token) {
-  const secureFlag = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+function isSecureRequest(req) {
+  return Boolean(req?.secure || req?.get?.('x-forwarded-proto') === 'https');
+}
+
+function setSessionCookie(req, res, token) {
+  const secureFlag = isSecureRequest(req) ? '; Secure' : '';
   res.setHeader(
     'Set-Cookie',
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${60 * 60 * 24 * 7}${secureFlag}`
   );
 }
 
-function clearSessionCookie(res) {
+function clearSessionCookie(req, res) {
+  const secureFlag = isSecureRequest(req) ? '; Secure' : '';
   res.setHeader(
     'Set-Cookie',
-    `${SESSION_COOKIE_NAME}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`
+    `${SESSION_COOKIE_NAME}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0${secureFlag}`
   );
 }
 
@@ -57,7 +62,7 @@ export function createAuthRouter({ verifyIdTokenImpl } = {}) {
       const profile = await verifyFirebaseIdToken(idToken, { verifyIdTokenImpl });
       const user = await upsertFirebaseUser(profile);
       const token = signSessionToken(user);
-      setSessionCookie(res, token);
+      setSessionCookie(req, res, token);
       res.json({ authenticated: true, user });
     } catch (err) {
       next(err);
@@ -84,15 +89,15 @@ export function createAuthRouter({ verifyIdTokenImpl } = {}) {
         provider: 'demo-google',
       });
       const token = signSessionToken(user);
-      setSessionCookie(res, token);
+      setSessionCookie(req, res, token);
       res.json({ authenticated: true, user });
     } catch (err) {
       next(err);
     }
   });
 
-  router.post('/logout', (_req, res) => {
-    clearSessionCookie(res);
+  router.post('/logout', (req, res) => {
+    clearSessionCookie(req, res);
     res.json({ ok: true });
   });
 

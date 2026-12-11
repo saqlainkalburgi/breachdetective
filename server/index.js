@@ -4,10 +4,12 @@ import { createApp } from './app.js';
 
 const PORT = Number(process.env.PORT) || 3001;
 
-async function startServer() {
-  await connectDatabase();
-  const app = createApp();
-  app.listen(PORT, () => {
+function startServer() {
+  // Connect to MongoDB in parallel so Express binds port 3001 immediately (prevents Vite proxy ECONNREFUSED on startup)
+  const dbReady = connectDatabase();
+  const app = createApp({ waitForDb: () => dbReady });
+
+  app.listen(PORT, '0.0.0.0', () => {
     console.log(`[BreachDetective] Express API server listening on http://localhost:${PORT}`);
   });
 }

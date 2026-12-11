@@ -1,13 +1,15 @@
-import { CheckCircle2, Database, LogOut, ShieldAlert } from 'lucide-react';
+import { CheckCircle2, Database, LogOut, Menu } from 'lucide-react';
 import type { AuthUser, HealthStatus } from '../types';
+import { BrandLogo } from './BrandLogo';
 
 interface NavbarProps {
   health: HealthStatus | null;
   user: AuthUser;
   onLogout: () => void;
+  onToggleSidebar?: () => void;
 }
 
-export function Navbar({ health, user, onLogout }: NavbarProps) {
+export function Navbar({ health, user, onLogout, onToggleSidebar }: NavbarProps) {
   const mongoOk = Boolean(health?.database?.connected);
   const initials = (user.name || user.email || 'U')
     .split(' ')
@@ -17,25 +19,20 @@ export function Navbar({ health, user, onLogout }: NavbarProps) {
     .toUpperCase();
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#070B14]/85 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+    <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#070B14]/95 backdrop-blur-md">
+      <div className="flex min-h-[80px] w-full items-center justify-between gap-4 px-4 py-2 sm:px-6 lg:px-7">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.15)]">
-            <ShieldAlert className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-display text-lg font-bold tracking-tight text-white">
-                BreachDetective
-              </span>
-              <span className="hidden rounded border border-slate-700 bg-slate-800/80 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 sm:inline-block">
-                MERN + XposedOrNot
-              </span>
-            </div>
-            <p className="hidden text-xs text-slate-400 sm:block">
-              Free real-time breach analytics, domain checks &amp; k-Anonymity password screening
-            </p>
-          </div>
+          {onToggleSidebar && (
+            <button
+              type="button"
+              onClick={onToggleSidebar}
+              aria-label="Toggle navigation sidebar"
+              className="rounded-lg border border-slate-800 bg-[#0D1322] p-2 text-slate-300 hover:border-cyan-500/40 hover:text-white lg:hidden"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+          )}
+          <BrandLogo size="md" badge="MERN + XposedOrNot" />
         </div>
 
         <div className="flex items-center gap-2.5">

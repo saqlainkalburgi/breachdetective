@@ -23,7 +23,8 @@
     "lucide-react": "^0.475.0",
     "mongoose": "^8.12.1",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.9",

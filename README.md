@@ -15,6 +15,9 @@ A full-stack **MERN** (**MongoDB**, **Express**, **React**, **Node.js**) breach 
   - Caches XposedOrNot's breach catalog in MongoDB (`BreachCatalog`) and displays live global breach metrics and pulse updates.
 - **MongoDB Watchlist & Remediation Tracker (`/api/watchlist`, `/api/scans`)**
   - Persists monitored email accounts, remediation checklist progress, and masked scan history in MongoDB via Mongoose (with an automatic in-memory fallback if MongoDB is not running).
+- **Cybercrime Economy Tracker (`Security Intelligence → Cybercrime Economy Tracker`, `/api/economy/*`)**
+  - Interactive Recharts dashboards comparing World Bank nominal GDP against macro cybercrime damage estimates, FBI IC3 / FTC / IBM multi-year category trends across 8 categories, an interactive World Threat Intelligence map, an Economic Impact Calculator, live CISA KEV & NIST NVD feeds (cached in MongoDB with rate limiting), and a full Sources & Methodology transparency table.
+  - Optional free threat-feed keys (`NVD_API_KEY`, `URLHAUS_AUTH_KEY`, `OTX_API_KEY`, `CLOUDFLARE_RADAR_TOKEN`) can be configured in `.env`.
 
 ## Setup
 

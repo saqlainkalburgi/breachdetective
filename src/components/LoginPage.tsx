@@ -8,11 +8,11 @@ import {
   Loader2,
   Lock,
   MailSearch,
-  ShieldAlert,
 } from 'lucide-react';
 import type { AuthConfig, AuthUser } from '../types';
 import { api } from '../utils/api';
 import { signInWithFirebaseGoogle } from '../utils/firebase';
+import { BrandLogo } from './BrandLogo';
 
 interface LoginPageProps {
   authConfig: AuthConfig | null;
@@ -60,19 +60,10 @@ export function LoginPage({ authConfig, onLoginSuccess }: LoginPageProps) {
         {/* Left Brand & Security Capabilities Column */}
         <div className="flex flex-col justify-between border-b border-slate-800 bg-gradient-to-br from-[#0F172A] via-[#0A101F] to-[#070B14] p-8 sm:p-10 lg:col-span-6 lg:border-r lg:border-b-0">
           <div>
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400 shadow-[0_0_24px_rgba(34,211,238,0.18)]">
-                <ShieldAlert className="h-6 w-6" />
-              </div>
-              <div>
-                <span className="font-display text-xl font-bold tracking-tight text-white">
-                  BreachDetective
-                </span>
-                <div className="font-mono text-[11px] text-cyan-300">
-                  MERN + XposedOrNot + Firebase
-                </div>
-              </div>
-            </div>
+            <BrandLogo
+              size="lg"
+              badge="MERN • XposedOrNot • Firebase"
+            />
 
             <h1 className="mt-8 font-display text-3xl font-bold tracking-tight text-white">
               Credential Exposure Intelligence Console

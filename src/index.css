@@ -10,6 +10,10 @@
     font-family: 'Space Grotesk', 'Inter', sans-serif;
   }
 
+  .font-brand {
+    font-family: 'Syne', 'Space Grotesk', sans-serif;
+  }
+
   code, pre, .font-mono {
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
