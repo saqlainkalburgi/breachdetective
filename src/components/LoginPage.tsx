@@ -16,10 +16,11 @@ import { BrandLogo } from './BrandLogo';
 
 interface LoginPageProps {
   authConfig: AuthConfig | null;
+  authLoadError?: string | null;
   onLoginSuccess: (user: AuthUser) => void;
 }
 
-export function LoginPage({ authConfig, onLoginSuccess }: LoginPageProps) {
+export function LoginPage({ authConfig, authLoadError, onLoginSuccess }: LoginPageProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [demoName, setDemoName] = useState('Alex Mercer');
@@ -62,7 +63,7 @@ export function LoginPage({ authConfig, onLoginSuccess }: LoginPageProps) {
           <div>
             <BrandLogo
               size="lg"
-              badge="MERN • XposedOrNot • Firebase"
+              subtitle="MERN • XposedOrNot • Firebase Intelligence"
             />
 
             <h1 className="mt-8 font-display text-3xl font-bold tracking-tight text-white">
@@ -186,27 +187,44 @@ export function LoginPage({ authConfig, onLoginSuccess }: LoginPageProps) {
               </div>
             ) : (
               <div className="mt-6 space-y-5">
-                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-100">
-                  <div className="font-semibold text-amber-300">
-                    Firebase Config Not Set in .env
+                {authLoadError ? (
+                  <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-100">
+                    <div className="font-semibold text-rose-300">
+                      Backend API Connection Error
+                    </div>
+                    <p className="mt-1 leading-relaxed text-rose-200/90">
+                      Could not reach <code className="text-cyan-300">/api/auth/config</code> (
+                      {authLoadError}). If you deployed the frontend on Vercel and the Express
+                      server on Render, set{' '}
+                      <code className="text-cyan-300">VITE_API_BASE_URL</code> in Vercel to your
+                      Render URL (e.g.{' '}
+                      <code className="text-cyan-300">https://your-service.onrender.com</code>) and
+                      redeploy.
+                    </p>
                   </div>
-                  <p className="mt-1 leading-relaxed text-amber-200/85">
-                    Enable Google Sign-In in Firebase Console and add{' '}
-                    <code className="text-cyan-300">FIREBASE_API_KEY</code>,{' '}
-                    <code className="text-cyan-300">FIREBASE_AUTH_DOMAIN</code>,{' '}
-                    <code className="text-cyan-300">FIREBASE_PROJECT_ID</code>, and{' '}
-                    <code className="text-cyan-300">FIREBASE_APP_ID</code> to{' '}
-                    <code className="text-cyan-300">.env</code>.
-                  </p>
-                  <a
-                    href="https://console.firebase.google.com/"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-2 inline-flex items-center gap-1 font-medium text-cyan-300 hover:underline"
-                  >
-                    Open Firebase Console <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
+                ) : (
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-100">
+                    <div className="font-semibold text-amber-300">
+                      Firebase Config Not Set in .env
+                    </div>
+                    <p className="mt-1 leading-relaxed text-amber-200/85">
+                      Enable Google Sign-In in Firebase Console and add{' '}
+                      <code className="text-cyan-300">FIREBASE_API_KEY</code>,{' '}
+                      <code className="text-cyan-300">FIREBASE_AUTH_DOMAIN</code>,{' '}
+                      <code className="text-cyan-300">FIREBASE_PROJECT_ID</code>, and{' '}
+                      <code className="text-cyan-300">FIREBASE_APP_ID</code> to{' '}
+                      <code className="text-cyan-300">.env</code>.
+                    </p>
+                    <a
+                      href="https://console.firebase.google.com/"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-2 inline-flex items-center gap-1 font-medium text-cyan-300 hover:underline"
+                    >
+                      Open Firebase Console <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                )}
 
                 <form onSubmit={handleDemoLogin} className="space-y-3">
                   <div>

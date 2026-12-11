@@ -20,11 +20,17 @@ function base64UrlDecode(input) {
   return Buffer.from(input, 'base64url').toString('utf8');
 }
 
+function cleanEnv(val) {
+  return String(val || '')
+    .trim()
+    .replace(/^["']|["']$/g, '');
+}
+
 export function getFirebaseClientConfig() {
-  const apiKey = String(process.env.FIREBASE_API_KEY || '').trim();
-  const authDomain = String(process.env.FIREBASE_AUTH_DOMAIN || '').trim();
-  const projectId = String(process.env.FIREBASE_PROJECT_ID || '').trim();
-  const appId = String(process.env.FIREBASE_APP_ID || '').trim();
+  const apiKey = cleanEnv(process.env.FIREBASE_API_KEY);
+  const authDomain = cleanEnv(process.env.FIREBASE_AUTH_DOMAIN);
+  const projectId = cleanEnv(process.env.FIREBASE_PROJECT_ID);
+  const appId = cleanEnv(process.env.FIREBASE_APP_ID);
 
   const configured = Boolean(apiKey && authDomain && projectId && appId);
   return {
@@ -108,7 +114,7 @@ export function parseCookies(cookieHeader = '') {
 }
 
 export async function verifyFirebaseIdToken(idToken, { verifyIdTokenImpl } = {}) {
-  const projectId = String(process.env.FIREBASE_PROJECT_ID || '').trim();
+  const projectId = cleanEnv(process.env.FIREBASE_PROJECT_ID);
   if (!projectId) {
     const err = new Error('FIREBASE_PROJECT_ID is not configured on the server.');
     err.statusCode = 400;

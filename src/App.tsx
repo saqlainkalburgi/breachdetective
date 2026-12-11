@@ -27,6 +27,7 @@ type TabId = 'email' | 'domain' | 'password' | 'catalog' | 'watchlist' | 'econom
 export function App() {
   const [authChecking, setAuthChecking] = useState(true);
   const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
+  const [authLoadError, setAuthLoadError] = useState<string | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
 
   const [activeTab, setActiveTab] = useState<TabId>('email');
@@ -49,21 +50,27 @@ export function App() {
   useEffect(() => {
     let active = true;
     const loadSession = async () => {
+      let lastErr: unknown = null;
       for (let attempt = 0; attempt < 3; attempt += 1) {
         try {
           const [cfg, me] = await Promise.all([api.getAuthConfig(), api.getMe()]);
           if (!active) return;
           setAuthConfig(cfg);
+          setAuthLoadError(null);
           setUser(me.authenticated ? me.user : null);
           setAuthChecking(false);
           return;
-        } catch {
+        } catch (err) {
+          lastErr = err;
           if (attempt < 2) {
             await new Promise((r) => setTimeout(r, 600));
           }
         }
       }
       if (active) {
+        setAuthLoadError(
+          lastErr instanceof Error ? lastErr.message : 'Unable to reach Express backend API.'
+        );
         setUser(null);
         setAuthChecking(false);
       }
@@ -100,7 +107,13 @@ export function App() {
   }
 
   if (!user) {
-    return <LoginPage authConfig={authConfig} onLoginSuccess={(u) => setUser(u)} />;
+    return (
+      <LoginPage
+        authConfig={authConfig}
+        authLoadError={authLoadError}
+        onLoginSuccess={(u) => setUser(u)}
+      />
+    );
   }
 
   const breachTabs: Array<{ id: TabId; label: string; icon: typeof MailSearch; badge?: number }> = [
@@ -211,7 +224,7 @@ export function App() {
       <div className="flex w-full">
         {/* Desktop Persistent Sidebar */}
         <aside className="hidden w-72 shrink-0 border-r border-slate-800/80 bg-[#090E1A]/90 lg:block">
-          <div className="sticky top-[85px] h-[calc(100vh-85px)] overflow-y-auto">
+          <div className="sticky top-[69px] h-[calc(100vh-69px)] overflow-y-auto">
             {renderSidebarContent()}
           </div>
         </aside>

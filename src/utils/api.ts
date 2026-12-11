@@ -13,6 +13,36 @@ import type {
   XonMetrics,
 } from '../types';
 
+const API_BASE = String(import.meta.env.VITE_API_BASE_URL || '')
+  .trim()
+  .replace(/\/+$/, '');
+const SESSION_TOKEN_KEY = 'bd_cross_origin_session';
+
+function saveSessionToken(token?: string) {
+  if (!token) return;
+  try {
+    sessionStorage.setItem(SESSION_TOKEN_KEY, token);
+  } catch {
+    // Ignore storage error
+  }
+}
+
+function getSessionToken(): string {
+  try {
+    return sessionStorage.getItem(SESSION_TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function clearSessionToken() {
+  try {
+    sessionStorage.removeItem(SESSION_TOKEN_KEY);
+  } catch {
+    // Ignore storage error
+  }
+}
+
 async function request<T>(url: string, options: RequestInit = {}, apiKey?: string): Promise<T> {
   const headers = new Headers(options.headers || {});
   if (!headers.has('Content-Type') && options.body) {
@@ -21,8 +51,13 @@ async function request<T>(url: string, options: RequestInit = {}, apiKey?: strin
   if (apiKey && apiKey.trim()) {
     headers.set('x-api-key', apiKey.trim());
   }
+  const token = getSessionToken();
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
 
-  const response = await fetch(url, {
+  const targetUrl = url.startsWith('/api') ? `${API_BASE}${url}` : url;
+  const response = await fetch(targetUrl, {
     ...options,
     headers,
     credentials: 'include',
@@ -39,19 +74,34 @@ export const api = {
 
   getMe: () => request<{ authenticated: boolean; user: AuthUser | null }>('/api/auth/me'),
 
-  loginWithFirebase: (idToken: string) =>
-    request<{ authenticated: boolean; user: AuthUser }>('/api/auth/firebase', {
-      method: 'POST',
-      body: JSON.stringify({ idToken }),
-    }),
+  loginWithFirebase: async (idToken: string) => {
+    const res = await request<{ authenticated: boolean; user: AuthUser; sessionToken?: string }>(
+      '/api/auth/firebase',
+      {
+        method: 'POST',
+        body: JSON.stringify({ idToken }),
+      }
+    );
+    saveSessionToken(res.sessionToken);
+    return res;
+  },
 
-  loginWithDemoGoogle: (name: string, email: string) =>
-    request<{ authenticated: boolean; user: AuthUser }>('/api/auth/demo-google', {
-      method: 'POST',
-      body: JSON.stringify({ name, email }),
-    }),
+  loginWithDemoGoogle: async (name: string, email: string) => {
+    const res = await request<{ authenticated: boolean; user: AuthUser; sessionToken?: string }>(
+      '/api/auth/demo-google',
+      {
+        method: 'POST',
+        body: JSON.stringify({ name, email }),
+      }
+    );
+    saveSessionToken(res.sessionToken);
+    return res;
+  },
 
-  logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+  logout: async () => {
+    clearSessionToken();
+    return request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' });
+  },
 
   getHealth: () => request<HealthStatus>('/api/health'),
 

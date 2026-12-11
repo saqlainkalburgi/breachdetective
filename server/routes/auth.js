@@ -13,20 +13,49 @@ function isSecureRequest(req) {
   return Boolean(req?.secure || req?.get?.('x-forwarded-proto') === 'https');
 }
 
+function isCrossSiteRequest(req) {
+  const origin = req?.get?.('origin');
+  const host = req?.get?.('host');
+  if (!origin || !host) return false;
+  try {
+    return new URL(origin).host !== host;
+  } catch {
+    return false;
+  }
+}
+
 function setSessionCookie(req, res, token) {
-  const secureFlag = isSecureRequest(req) ? '; Secure' : '';
+  const secure = isSecureRequest(req);
+  const crossSite = isCrossSiteRequest(req);
+  const sameSite = crossSite && secure ? 'None' : 'Lax';
+  const secureFlag = secure ? '; Secure' : '';
   res.setHeader(
     'Set-Cookie',
-    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${60 * 60 * 24 * 7}${secureFlag}`
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=${sameSite}; Max-Age=${60 * 60 * 24 * 7}${secureFlag}`
   );
 }
 
 function clearSessionCookie(req, res) {
-  const secureFlag = isSecureRequest(req) ? '; Secure' : '';
+  const secure = isSecureRequest(req);
+  const crossSite = isCrossSiteRequest(req);
+  const sameSite = crossSite && secure ? 'None' : 'Lax';
+  const secureFlag = secure ? '; Secure' : '';
   res.setHeader(
     'Set-Cookie',
-    `${SESSION_COOKIE_NAME}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0${secureFlag}`
+    `${SESSION_COOKIE_NAME}=; HttpOnly; Path=/; SameSite=${sameSite}; Max-Age=0${secureFlag}`
   );
+}
+
+function extractSessionToken(req) {
+  const cookies = parseCookies(req.headers.cookie || '');
+  if (cookies[SESSION_COOKIE_NAME]) {
+    return cookies[SESSION_COOKIE_NAME];
+  }
+  const authHeader = req.headers.authorization || '';
+  if (authHeader.startsWith('Bearer ')) {
+    return authHeader.slice(7).trim();
+  }
+  return '';
 }
 
 export function createAuthRouter({ verifyIdTokenImpl } = {}) {
@@ -37,8 +66,7 @@ export function createAuthRouter({ verifyIdTokenImpl } = {}) {
   });
 
   router.get('/me', async (req, res) => {
-    const cookies = parseCookies(req.headers.cookie || '');
-    const token = cookies[SESSION_COOKIE_NAME];
+    const token = extractSessionToken(req);
     const claims = verifySessionToken(token);
     if (!claims) {
       return res.json({ authenticated: false, user: null });
@@ -63,7 +91,7 @@ export function createAuthRouter({ verifyIdTokenImpl } = {}) {
       const user = await upsertFirebaseUser(profile);
       const token = signSessionToken(user);
       setSessionCookie(req, res, token);
-      res.json({ authenticated: true, user });
+      res.json({ authenticated: true, user, sessionToken: token });
     } catch (err) {
       next(err);
     }
@@ -90,7 +118,7 @@ export function createAuthRouter({ verifyIdTokenImpl } = {}) {
       });
       const token = signSessionToken(user);
       setSessionCookie(req, res, token);
-      res.json({ authenticated: true, user });
+      res.json({ authenticated: true, user, sessionToken: token });
     } catch (err) {
       next(err);
     }

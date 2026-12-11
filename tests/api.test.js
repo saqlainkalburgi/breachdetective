@@ -329,6 +329,7 @@ test('Firebase Google Sign-In auth flow verifies ID tokens, sets HttpOnly cookie
     assert.equal(fbRes.status, 200);
     assert.equal(fbRes.json.user.email, 'grace.hopper@gmail.com');
     assert.equal(fbRes.json.user.provider, 'firebase-google');
+    assert.ok(fbRes.json.sessionToken);
     const fbCookie = String(fbRes.headers['set-cookie'] || '').split(';')[0];
 
     const meFb = await invokeApp(appWithFirebase, 'GET', '/api/auth/me', {
@@ -336,6 +337,13 @@ test('Firebase Google Sign-In auth flow verifies ID tokens, sets HttpOnly cookie
     });
     assert.equal(meFb.json.authenticated, true);
     assert.equal(meFb.json.user.name, 'Grace Hopper');
+
+    // Cross-origin Bearer token auth also works when third-party cookies are blocked
+    const meBearer = await invokeApp(appWithFirebase, 'GET', '/api/auth/me', {
+      headers: { authorization: `Bearer ${fbRes.json.sessionToken}` },
+    });
+    assert.equal(meBearer.json.authenticated, true);
+    assert.equal(meBearer.json.user.email, 'grace.hopper@gmail.com');
 
     // Logout clears cookie
     const logoutRes = await invokeApp(appWithFirebase, 'POST', '/api/auth/logout');
